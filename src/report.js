@@ -27,7 +27,7 @@ export function currencyDigits(currency) {
   return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
 }
 
-function display(value, digits) {
+export function display(value, digits) {
   if (value == null) return null;
   const absolute = value < 0n ? -value : value;
   const fraction = (absolute % unit).toString().padStart(scale, '0').replace(/0+$/, '').padEnd(digits, '0');

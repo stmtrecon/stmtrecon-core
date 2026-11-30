@@ -5,7 +5,7 @@ import { pain001 } from './parsers/pain001.js';
 import { nacha } from './parsers/nacha.js';
 import { bacs } from './parsers/bacs.js';
 import { child, readXml } from './xml.js';
-import { requireField } from './report.js';
+import { currencyDigits, display, requireField } from './report.js';
 
 function identify(input) {
   requireField(typeof input === 'string' || input instanceof Uint8Array, 'Expected text or UTF-8 bytes.');
@@ -42,7 +42,12 @@ export function detectFormat(input) {
   return identify(input).format;
 }
 
-export function inspect(input) {
+export function inspect(input, options) {
   const { parse, body } = identify(input);
-  return parse(body);
+  if (options?.transactions !== true) return parse(body);
+  const transactions = [];
+  const summary = parse(body, transactions);
+  const digits = summary.currency ? currencyDigits(summary.currency) : 2;
+  for (const row of transactions) row.amount = display(row.amount, digits);
+  return { ...summary, transactions };
 }

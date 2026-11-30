@@ -5,7 +5,7 @@ function cents(field) {
   return minor(field);
 }
 
-export function nacha(text) {
+export function nacha(text, transactions) {
   const records = text.includes('\n') ? text.split('\n') : text.match(/.{1,94}/g);
   requireField(records.every(line => /^[\x20-\x7e]{94}$/.test(line)), 'Expected 94-column ASCII NACHA records.');
   const types = records.map(line => /^9{94}$/.test(line) ? 'P' : line[0]).join('');
@@ -25,8 +25,15 @@ export function nacha(text) {
       const amount = cents(line.slice(29, 39));
       requireField(['22', '23', '27', '28', '32', '33', '37', '38'].includes(code), 'Unsupported NACHA transaction code.');
       if (code.endsWith('3') || code.endsWith('8')) requireField(amount === 0n, 'Non-zero NACHA prenotification.');
-      if (['22', '23', '32', '33'].includes(code)) batchCredits += amount;
+      const credit = ['22', '23', '32', '33'].includes(code);
+      if (credit) batchCredits += amount;
       else batchDebits += amount;
+      transactions?.push({ batch, code, amount: credit ? amount : -amount,
+        trace: line.slice(79), addenda: [] });
+    } else if (transactions && line[0] === '7') {
+      const type = line.slice(1, 3);
+      const data = type === '05' ? line.slice(3, 83).trimEnd() : line.slice(3);
+      transactions.at(-1).addenda.push({ type, data });
     } else if (line[0] === '8') {
       debits += batchDebits;
       credits += batchCredits;

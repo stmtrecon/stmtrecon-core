@@ -1,6 +1,6 @@
 {
   "name": "@stmtrecon/parser",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Inspect a local bank statement or payment file and reconcile declared balances with exact decimal arithmetic.",
   "type": "module",
   "license": "MIT",
@@ -10,6 +10,9 @@
     "url": "git+https://github.com/stmtrecon/stmtrecon-core.git"
   },
   "homepage": "https://stmtrecon.com",
+  "bugs": {
+    "url": "https://github.com/stmtrecon/stmtrecon-core/issues"
+  },
   "engines": {
     "node": ">=20"
   },
@@ -20,6 +23,7 @@
   "files": [
     "bin",
     "src",
+    "examples",
     "README.md",
     "LICENSE"
   ],
@@ -37,6 +41,7 @@
     "nacha",
     "bacs",
     "bank-statement",
+    "bank-statement-parser",
     "treasury",
     "reconciliation",
     "air-gapped"

@@ -1,6 +1,6 @@
 import { minor, report, requireField } from '../report.js';
 
-export function bacs(text) {
+export function bacs(text, transactions) {
   const records = text.split('\n');
   const types = records.map(line => /^\d/.test(line) ? 'data' : line.slice(0, 4)).join(' ');
   requireField(/^(?:VOL1 )?(?:HDR1 )?(?:HDR2 )?UHL1 (?:data )+(?:EOF1 )?(?:EOF2 )?UTL1$/.test(types),
@@ -16,10 +16,16 @@ export function bacs(text) {
     const field = line.slice(35, 46);
     requireField(/^\d{11}$/.test(field), 'Invalid BACS amount.');
     const amount = minor(field);
-    if (['99', 'Z4', 'Z5'].includes(code)) credits += amount;
+    const credit = ['99', 'Z4', 'Z5'].includes(code);
+    if (credit) credits += amount;
     else if (['01', '17', '18', '19'].includes(code)) debits += amount;
     else if (['0N', '0C', '0S'].includes(code)) requireField(amount === 0n, 'Non-zero BACS mandate instruction.');
     else throw new Error('Unsupported BACS transaction code.');
+    if (transactions) {
+      const reference = line.slice(64, 82).trimEnd();
+      transactions.push({ code, amount: credit ? amount : -amount, reference,
+        contra: reference === 'CONTRA' && line.slice(0, 14) === line.slice(17, 31) });
+    }
   }
   const trailer = records.at(-1);
   requireField(/^UTL1\d{26}/.test(trailer), 'Invalid BACS monetary controls.');

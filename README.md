@@ -1,105 +1,124 @@
 # @stmtrecon/parser
 
-Looking for a zero-install, air-gapped browser workspace to merge multiple statements and export audit-ready multi-tab Excel (.xlsx) workbooks? Use StmtRecon at https://stmtrecon.com
+Zero-dependency JavaScript parser and CLI for BAI2, MT940, ISO 20022 camt.053, NACHA and UK BACS Standard 18. Use the ESM SDK in JavaScript or TypeScript to reconcile balances, inspect remittance references and check payment totals on Node.js 20+.
+
+## Quickstart
+
+From the [source checkout](https://github.com/stmtrecon/stmtrecon-core), inspect a synthetic statement without installing anything.
 
 ```sh
-npx @stmtrecon/parser inspect statement.bai2
+node bin/stmtrecon.js inspect examples/bai2-multi-continuation.bai2
 ```
 
-Inspect one local file from Node.js 20 or later. The MIT CLI and ESM SDK detect BAI2, MT940, camt.053, pain.001, NACHA and UK BACS 18 from their contents. Parsing runs in memory with zero external dependencies. The first npm installation needs access to the package or a local cache. Once installed, inspection runs offline.
+The report shows USD 5,000.00 opening, USD 1,275.00 in net movements and USD 6,275.00 closing. To use the released CLI on your own file, run `npx @stmtrecon/parser inspect statement.bai2 --json`. For offline use, install the package once with `npm install -g @stmtrecon/parser`, then run `stmtrecon inspect <file> [--json]`. File contents stay local.
 
-## CLI
+| Exit | Meaning |
+| --- | --- |
+| 0 | Inspection succeeded and all applicable checks passed. |
+| 2 | Inspection succeeded and found a balance or monetary control mismatch. The full report goes to stdout. |
+| 1 | Invalid arguments, unreadable input or parsing error. With `--json`, stderr contains a JSON error. |
 
-For a persistent installation, run `npm install -g @stmtrecon/parser`. Run `stmtrecon inspect <file>` for a table or append `--json` for a machine-readable report.
+## Four SDK recipes
 
-Try this synthetic fixture as `statement.bai2`:
+In an application, install the SDK with `npm install @stmtrecon/parser`. The five synthetic files ship in the package and in the [examples directory](examples/README.md). To run any snippet below, save it as a `.mjs` file in the checkout root and run it with Node.js. In the checkout the package import resolves locally.
 
-```text
-01,SENDER,RECEIVER,260101,0900,1,,,2/
-02,RECEIVER,SENDER,1,260101,0900,USD,2/
-03,0001,,010,10000,,,015,11250,,/
-16,195,1500,Z,,,/
-16,475,250,Z,,,/
-49,23000,4/
-98,23000,1,6/
-99,23000,1,8/
-```
-
-```text
-Format           BAI2
-Currency         USD
-Opening balance  100.00
-Net movements    12.50
-Closing balance  112.50
-Variance         0.00
-Balanced         true
-
-Multi-tab Excel and batch processing: https://stmtrecon.com
-```
-
-Changing the declared closing balance from `11250` to `11249` yields `"balanced": false` and `"variance": "0.01"`. The CLI writes a complete report for a mismatch. Exit status **0** means inspection succeeded with all applicable checks passing, **2** means a balance or monetary control differs, and **1** means invalid arguments, unreadable input or a parsing error. With `--json`, errors go to stderr as JSON and reports go to stdout.
-
-## JavaScript SDK
-
-```sh
-npm install @stmtrecon/parser
-```
+### 1. Recover a BAI2 reference split across two 88 records
 
 ```js
 import { readFile } from 'node:fs/promises';
-import { detectFormat, inspect } from '@stmtrecon/parser';
+import { inspect } from '@stmtrecon/parser';
 
-const data = await readFile('statement.bai2');
-const format = detectFormat(data); // "BAI2"
-const report = inspect(data);      // Detects the format itself
-console.log(report.balanced, report.variance);
+const data = await readFile('examples/bai2-multi-continuation.bai2');
+const { transactions } = inspect(data, { transactions: true });
+console.log(transactions.find(tx => tx.code === '165').remittance);
+// Settlement for fabricated assemblies, invoice SYN/26-00417 installment 2
 ```
 
-Both functions accept a string, Buffer or Uint8Array containing one UTF-8 file. They throw an Error for unsupported input. Format detection identifies the record signature or XML message. Calling `inspect` also reads the financial fields.
+### 2. Extract SEPA remittance and counterparty from MT940 tag 86
 
-```json
-{
-  "format": "BAI2",
-  "header": { "creationDate": "260101", "asOfDate": "260101" },
-  "currency": "USD",
-  "opening": "100.00",
-  "net": "12.50",
-  "closing": "112.50",
-  "balanced": true,
-  "variance": "0.00",
-  "controls": []
+```js
+import { readFile } from 'node:fs/promises';
+import { inspect } from '@stmtrecon/parser';
+
+const data = await readFile('examples/mt940-sepa-structured-86.sta');
+const { transactions, variance } = inspect(data, { transactions: true });
+const { subfields } = transactions[0];
+const join = pattern => subfields.filter(({ code }) => pattern.test(code)).map(f => f.text).join('');
+console.log(join(/^2[0-9]$/));  // EREF+TEST-26-00417/SVWZ+INVOICE LOT-042/03
+console.log(join(/^3[23]$/));   // Fictive Alloy Works GmbH
+console.log(variance);          // 0.01
+```
+
+The first entry has value date `260128` and booking date `0129`. The later `RD` adds back the debit. The computed closing balance is EUR 2,415.75 and tag `:62F:` declares EUR 2,415.74.
+
+### 3. Find a returned camt.053 collection by its original reference
+
+```js
+import { readFile } from 'node:fs/promises';
+import { inspect } from '@stmtrecon/parser';
+
+const data = await readFile('examples/camt053-iso20022-returns.xml');
+const { transactions } = inspect(data, { transactions: true });
+for (const detail of transactions.flatMap(entry => entry.details)) {
+  if (['AM04', 'AC01'].includes(detail.returnReason)) {
+    console.log(detail.endToEndId, detail.returnReason, detail.remittance.join(' '));
+  }
 }
+// TEST-DD-052 AM04 Collection TEST-052 returned
 ```
 
-## Interpreting a report
+Each row represents a booked `Ntry`. A batch booking can contain several `TxDtls`. The entry amount contributes once to the ledger, and each child retains its own references and return reason.
 
-`variance = opening + net - closing`. Positive variance means the computed closing balance exceeds the declaration. Amounts are decimal strings calculated with integer arithmetic. The parser preserves up to 18 fractional digits. A missing operand yields `null` for both `balanced` and `variance`. Payment instructions have no opening or closing ledger balance. Their `controls` array compares each available monetary total with its declaration and reports `actual`, `declared`, `variance` (actual minus declared) and `matched`.
+### 4. Verify NACHA batch totals and BACS submission totals
 
-| Format | Header and monetary fields inspected |
+```js
+import { readFile } from 'node:fs/promises';
+import { inspect } from '@stmtrecon/parser';
+
+for (const file of ['nacha-ach-batch-returns.ach', 'bacs18-uk-standard18.txt']) {
+  const { format, net, controls } = inspect(await readFile('examples/' + file));
+  for (const { field, actual, declared, matched } of controls) {
+    if (!matched) throw new Error(`${format} ${field}: computed ${actual}, declared ${declared}`);
+  }
+  console.log(format, net, controls.length);
+}
+// NACHA 2350.92 6
+// UK BACS 18 0.00 2
+```
+
+The BACS contra entries bring the net to zero. Checking debits and credits independently still detects offsetting errors in a trailer.
+
+## API and reconciliation scope
+
+`detectFormat(input)` identifies one UTF-8 file by its contents. `inspect(input)` returns `format`, `header`, `currency`, `opening`, `net`, `closing`, `balanced`, `variance` and `controls`. Both accept a string, Buffer or Uint8Array and throw on unsupported input. Pass `{ transactions: true }` as the second argument to `inspect` to add ordered transaction rows with signed decimal amounts.
+
+Ledger variance is `opening + net - closing`. Amounts use integer arithmetic with up to 18 fractional places and are returned as decimal strings. Missing operands yield `null` for variance and balance status. For payment instructions, each monetary control reports `field`, `actual`, `declared`, `variance` and `matched`.
+
+| Format | Scope per inspection |
 | --- | --- |
-| BAI2 | One group and account. Creation and as-of dates, account or group currency (default USD), opening and closing ledger codes 010/015, signed net from 16 details. With summary-only files, both 100 and 400 are needed for net. Handles 03/88 continuation and currency-specific implied decimals. One physical record per line. |
-| MT940 | One statement or page. Reference, statement number, booked balances 60F/M and 62F/M, and signed 61 entries including RC and RD reversals. |
-| camt.053 | One statement. Group message ID, statement ID, account or amount currency, OPBD/CLBD booked balances and signed entry amounts. Transactions nested within an entry contribute through their parent entry. Explicit pending, informational and future entries are excluded. |
-| pain.001 | One credit-transfer initiation, one instructed currency. Message ID, creation timestamp and outgoing instructed amounts (negative net). Group and payment-information control sums are checked when present. |
-| NACHA | Domestic USD checking/savings entries in PPD, CCD, WEB, TEL or CTX batches. Creation date, file ID modifier, credits minus debits from the receiver perspective, including offset entries. Batch and file debit/credit totals are checked separately. Supports 94-column ASCII records with or without line breaks and standard padding. |
-| UK BACS 18 | One domestic GBP submission. Processing day, 100/106-column detail records, credits minus debits at destination accounts, including contra entries. Checks UTL1 debit and credit totals separately. |
+| BAI2 | One group and account, one physical record per line. Ledger codes 010/015, signed type 16 details and currency-specific implied decimals. Summary-only net requires both 100 and 400. |
+| MT940 | One statement or page. Booked balances 60F/M and 62F/M, signed 61 entries including RC/RD, multiline 86 narratives and ordered `?nn` subfields. |
+| camt.053 | One statement and currency. OPBD/CLBD balances and booked entries. Explicit pending, informational and future entries are excluded. Reads default and prefixed XML namespaces. |
+| pain.001 | One credit-transfer initiation and instructed currency. Outgoing amounts have negative signs. Group and payment-information control sums are checked when declared. |
+| NACHA | Domestic USD checking/savings entries and prenotifications in PPD, CCD, WEB, TEL and CTX batches. Reads 94-column records with or without line breaks. Compares debit and credit totals at batch and file level. |
+| UK BACS 18 | One GBP submission. Reads 100/106-column details, includes contra entries and compares UTL1 debit and credit totals. |
 
-Amounts of different currencies cannot share a report. XML input accepts default and prefixed ISO 20022 namespaces and unqualified Document elements. Inspection covers the listed financial fields. Full schema validation, clearing eligibility, hash verification and transaction settlement are outside its scope.
+Inspection checks the financial fields above. The fixture tests also verify BAI2 trailer values, NACHA hashes and record counts. Clearing eligibility and full schema validation are outside the SDK's scope.
 
-## MIT CLI vs. StmtRecon Web
+## MIT package and Air-Gapped Workspace
 
-| Capability | MIT CLI / SDK | StmtRecon Web ($39 lifetime) |
+| Capability | @stmtrecon/parser | StmtRecon Air-Gapped Workspace |
 | --- | --- | --- |
-| Inspect a local file and check its arithmetic | Yes | Yes |
-| Scriptable Node.js CLI, ESM API and JSON output | Included | Browser workspace |
-| Zero-install, air-gapped browser workflow | — | Included |
-| Merge files and detect cross-file duplicates | — | Included |
-| Export audit-ready multi-tab Excel (.xlsx) workbooks | — | Included |
+| License | MIT, free CLI and SDK | $39 individual (1 seat) or $149 team (5 seats), one-time |
+| Runtime | Local Node.js, scriptable ESM and JSON | 100% browser-based, air-gapped processing after offline activation. Finance users can work without Node.js or cloud uploads. |
+| Multiple statements | Call `inspect` once per file in your own loop | Batch import and merge in one workspace |
+| Audit-ready export | JSON report for your own pipeline | Multi-sheet `.xlsx` workbook with `1_Executive_Summary`, `2_Transactions`, `3_Reconciliation_Audit` and `4_Raw_Metadata` |
+| Reconciliation exceptions | Signed variance, mismatched controls and CLI exit 2 | Review expected and observed controls in the reconciliation audit sheet. [Workbook layout](https://stmtrecon.com/bai2-to-excel/) |
 
-For batch processing and Excel exports, use [StmtRecon Web](https://stmtrecon.com).
+[Open the workspace](https://stmtrecon.com) · [License and pricing](https://stmtrecon.com/pricing/)
+
+**Format guides** · [BAI2 continuation records](https://stmtrecon.com/guides/bai2-88-continuation-records-parsing/) · [MT940 structured tag 86](https://stmtrecon.com/guides/mt940-tag-86-structured-subfields/) · [camt.053 batch bookings](https://stmtrecon.com/guides/camt053-batch-booking-txdtls-guide/) · [NACHA entry hashes](https://stmtrecon.com/guides/nacha-entry-hash-calculation-explained/) · [BACS Standard 18 layout](https://stmtrecon.com/guides/uk-bacs-standard-18-record-layout/)
 
 ## Development
 
-Run `npm test` in the Git checkout to exercise the SDK, CLI and package identity audit. The audit reads local Git configuration, reachable commit history and the files listed by `npm pack --dry-run`.
-
-Format references include the [SWIFT MT940 guide](https://www2.swift.com/knowledgecentre/rest/v1/publications/us9m_20190719/2.0/us9m_20190719.pdf), [ISO 20022 catalogue](https://www.iso20022.org/iso-20022-message-definitions), [ACH file layout](https://achdevguide.nacha.org/ach-file-details), [Bacs file layout](https://traded.enfield.gov.uk/public-assets/attach/6497/File-Upload-Format-Guide-BACs-Standard-18-FMS-.pdf) and [BAI2 record guide](https://www.nbc.ca/content/dam/bnc/outils-apps/entreprises/guides/guide-releve-compte-bai-en.pdf).
+Run `npm test` in the Git checkout to check the public API, CLI, synthetic fixtures, package contents and release identity. Run `npm pack --dry-run` to inspect the npm file list and package size.

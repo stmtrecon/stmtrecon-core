@@ -8,8 +8,11 @@ import { spawnSync } from 'node:child_process';
 import { detectFormat, inspect } from '@stmtrecon/parser';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const readme = readFileSync(join(root, 'README.md'), 'utf8');
-const bai = /^(01,[\s\S]+?^99,[^\n]+)/m.exec(readme.replaceAll('\r\n', '\n'))[1];
+const bai = [
+  '01,SENDER,RECEIVER,260101,0900,1,,,2/', '02,RECEIVER,SENDER,1,260101,0900,USD,2/',
+  '03,0001,,010,10000,,,015,11250,,/', '16,195,1500,Z,,,/', '16,475,250,Z,,,/',
+  '49,23000,4/', '98,23000,1,6/', '99,23000,1,8/'
+].join('\n');
 const mt = [
   ':20:SYNTHETIC', ':25:0000', ':28C:1/1', ':60F:D260101EUR10,00',
   ':61:2601020102RD1,10NTRFREF', ':61:260102RCE0,20NTRFREF', ':62F:D260102EUR9,10'
@@ -96,10 +99,19 @@ test('BAI2 summary continuations, implied currency scale and missing net', () =>
   assert.throws(() => inspect(bai.replace('16,195', '16,999')), /direction/);
 });
 
+test('BAI2 detail continuations respect availability fields and literal punctuation in text', () => {
+  const data = bai.replace('16,195,1500,Z,,,/', '16,195/\n88,1500,D,1,2,1500,BANK/\n88,REF,Lot/\n88,42, part 2/');
+  const { transactions, ...summary } = inspect(data, { transactions: true });
+  assert.deepEqual(summary, inspect(bai));
+  assert.deepEqual(summary, inspect(data));
+  assert.deepEqual(transactions.map(tx => tx.remittance), ['Lot/42, part 2/', '']);
+});
+
 test('XML namespaces, scoped amounts, optional controls and unsupported input', () => {
   const prefixed = camt.replace(/<(\/?)([A-Za-z])/g, '<$1iso:$2').replace('xmlns=', 'xmlns:iso=');
   assert.deepEqual(inspect(prefixed), inspect(camt));
   assert.equal(inspect(pain).header.messageId, 'T&1');
+  assert.deepEqual(inspect(pain, { transactions: true }).transactions.map(tx => tx.amount), ['-3.005', '-3.005']);
   assert.equal(inspect(pain.replaceAll(/<CtrlSum>.*?<\/CtrlSum>/g, '')).controls.length, 0);
   assert.equal(inspect(pain.replace('6.010', '6.020')).controls.at(-1).variance, '-0.010');
   assert.equal(inspect(camt.replace(balance('OPBD', '0.10'), '')).balanced, null);
@@ -128,7 +140,9 @@ test('CLI emits the documented table, JSON and exit codes', t => {
   writeFileSync(path, bai);
   const human = run(path);
   assert.equal(human.status, 0);
-  assert.ok(readme.replaceAll('\r\n', '\n').includes(human.stdout.trimEnd()));
+  assert.match(human.stdout, /^Opening balance\s+100\.00$/m);
+  assert.match(human.stdout, /^Closing balance\s+112\.50$/m);
+  assert.match(human.stdout, /^Balanced\s+true$/m);
   const json = run(path, '--json');
   assert.equal(json.status, 0);
   assert.deepEqual(JSON.parse(json.stdout), inspect(bai));
@@ -151,7 +165,8 @@ test('OPSEC: release identity, Git configuration and history, npm dry-run and pa
   const email = 'support@stmtrecon.com';
   const repo = 'https://github.com/stmtrecon/stmtrecon-core';
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  assert.ok(manifest.author === brand + ' <' + email + '>' && manifest.repository === repo &&
+  assert.deepEqual(manifest.repository, { type: 'git', url: 'git+' + repo + '.git' });
+  assert.ok(manifest.author === brand + ' <' + email + '>' && manifest.bugs.url === repo + '/issues' &&
     manifest.homepage === 'https://stmtrecon.com' && !manifest.contributors && !manifest.maintainers,
     'Unexpected package identity');
 
@@ -186,14 +201,18 @@ test('OPSEC: release identity, Git configuration and history, npm dry-run and pa
     assert.ok(line === [brand, email, brand, email].join('\0'), 'Unexpected commit author or committer');
   }
   command('git', ['log', '--all', '--format=full', '--name-only']);
+  const files = command('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z']);
+  for (const path of files.split('\0').filter(Boolean)) audit(readFileSync(join(root, path), 'utf8'));
 
   const npm = process.env.npm_execpath;
   const fallback = join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
   const listing = command(process.execPath, [npm || fallback, 'pack', '--dry-run', '--json', '--ignore-scripts']);
   const [pack] = JSON.parse(listing);
-  assert.equal(pack.id, '@stmtrecon/parser@1.0.0');
+  assert.equal(pack.id, '@stmtrecon/parser@1.0.1');
   const allowed = ['LICENSE', 'README.md', 'package.json', 'bin/stmtrecon.js', 'src/index.js', 'src/report.js',
-    'src/xml.js', ...['bacs', 'bai2', 'camt053', 'mt940', 'nacha', 'pain001'].map(name => 'src/parsers/' + name + '.js')];
+    'src/xml.js', ...['bacs', 'bai2', 'camt053', 'mt940', 'nacha', 'pain001'].map(name => 'src/parsers/' + name + '.js'),
+    ...['README.md', 'bai2-multi-continuation.bai2', 'mt940-sepa-structured-86.sta', 'camt053-iso20022-returns.xml',
+      'nacha-ach-batch-returns.ach', 'bacs18-uk-standard18.txt'].map(name => 'examples/' + name)];
   assert.ok(pack.files.length === allowed.length && allowed.every(path => pack.files.some(item => item.path === path)),
     'Unexpected package contents');
   for (const path of allowed) audit(readFileSync(join(root, path), 'utf8'));

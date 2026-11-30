@@ -1,0 +1,13 @@
+# Synthetic treasury files
+
+Run each command from the repository root with Node.js 20+. All account identifiers, participants and references are fictitious. Fixed-width files include significant trailing spaces.
+
+| File and edge case | CLI inspection | Expected result |
+| --- | --- | --- |
+| [BAI2](bai2-multi-continuation.bai2) · An ACH credit splits both a word and an invoice reference across two consecutive 88 records. Incoming wire, paid check and outgoing wire complete the four details. | `node bin/stmtrecon.js inspect examples/bai2-multi-continuation.bai2 --json` | USD 6,275.00 closing, zero variance. The 49 control includes summary amounts plus unsigned details, totaling 1,522,700 cents. The account, group and file span 8, 10 and 12 physical records. |
+| [MT940](mt940-sepa-structured-86.sta) · Three entries include different value and booking dates, a debit and its RD reversal. The structured 86 splits remittance across ?20–?29 and the counterparty across ?32–?33. | `node bin/stmtrecon.js inspect examples/mt940-sepa-structured-86.sta --json` | **Intentional mismatch, exit 2.** Computed EUR 2,415.75 versus 2,415.74 declared. The report returns `balanced: false` and `variance: "0.01"`. |
+| [camt.053.001.02](camt053-iso20022-returns.xml) · Two bookings contain three transaction details. A EUR 250.25 batch has two invoice references. A returned EUR 75.00 collection carries AM04 (insufficient funds) under its own TxDtls. | `node bin/stmtrecon.js inspect examples/camt053-iso20022-returns.xml --json` | EUR 1,175.25 closing, zero variance. The nested invoice amounts contribute through the batch booking. |
+| [NACHA](nacha-ach-batch-returns.ach) · Two CCD batches contain four entries, including checking and savings credits, a checking debit and a refund for returned goods. The refund is an ordinary credit with a type 05 remittance addendum. | `node bin/stmtrecon.js inspect examples/nacha-ach-batch-returns.ach --json` | USD 97.25 debits and 2,448.17 credits. All six monetary controls match. File entry hash 110, six entry/addenda records, two blocks of ten. |
+| [UK BACS Standard 18](bacs18-uk-standard18.txt) · A payment (99) and collections (01/17) have separate offsetting contra records. The same code can appear on an ordinary or a contra record. | `node bin/stmtrecon.js inspect examples/bacs18-uk-standard18.txt --json` | Five 100-column details between 80-column labels. UTL1 declares three debits and two credits, GBP 268.85 on each side. |
+
+The CLI prints the reconciliation summary. The [SDK recipes](../README.md#four-sdk-recipes) show how to access individual records and their remittance data.
