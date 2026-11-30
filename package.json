@@ -1,0 +1,17 @@
+{
+  "name": "@stmtrecon/parser",
+  "version": "1.0.0",
+  "description": "Inspect a local bank statement or payment file and reconcile declared balances with exact decimal arithmetic.",
+  "type": "module",
+  "license": "MIT",
+  "author": "StmtRecon Maintainers <support@stmtrecon.com>",
+  "repository": "https://github.com/stmtrecon/stmtrecon-core",
+  "homepage": "https://stmtrecon.com",
+  "engines": { "node": ">=20" },
+  "bin": { "stmtrecon": "./bin/stmtrecon.js" },
+  "exports": "./src/index.js",
+  "files": ["bin", "src", "README.md", "LICENSE"],
+  "scripts": { "test": "node --test" },
+  "publishConfig": { "access": "public" },
+  "keywords": ["bai2", "mt940", "camt053", "iso20022", "nacha", "bacs", "bank-statement", "treasury", "reconciliation", "air-gapped"]
+}
