@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Check ISO 20022 pain.001 transaction counts | StmtRecon</title>
+<meta name="description" content="See why two payment batches can pass a control sum and still have the wrong transaction counts. Try a local pain.001 checker with synthetic XML and JSON output.">
+<meta name="referrer" content="no-referrer">
+<link rel="canonical" href="https://stmtrecon.github.io/stmtrecon-core/">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#122d34;background:#f4f6f2;font:16px/1.5 system-ui,sans-serif}
+main,header{width:min(960px,92%);margin:auto}header,.row,.tools,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:60px;border-bottom:1px solid #ccd7d3}header strong{display:flex;gap:10px;align-items:center;font-size:20px;letter-spacing:-.7px}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.13;letter-spacing:-.04em;margin:10px 0 14px;max-width:880px}
+p{margin:0}#intro{max-width:740px;color:#40575e}.eyebrow,code,pre,small,.digits{font:600 13px/1.6 ui-monospace,Consolas,monospace}
+.eyebrow{letter-spacing:.09em;text-transform:uppercase;color:#136656;margin-top:20px}
+button,select{cursor:pointer;border:1px solid #b5c8c3;background:white;color:#163a3c;font:inherit;font-weight:600;padding:9px 14px;border-radius:8px}
+button{font-size:14px}button:hover,select:hover{border-color:#127663;background:#edf9f5}button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #238876;outline-offset:3px}
+#fix{background:#10594f;color:white;border-color:#10594f}#fix:hover{background:#0d453e}
+article{margin-top:18px;border:1px solid #cbd9d5;background:#fff;border-radius:15px;overflow:hidden;box-shadow:0 6px 20px #163a3c08}
+.banner{background:#102f36;color:#fff;padding:14px 24px}.banner .digits{font-size:24px;letter-spacing:-.04em}.banner p{color:#c3dad8;font-size:14px}.banner .good{border:1px solid #558d81;color:#a6f2cd;background:#1a493f}
+table{width:100%;border-spacing:0;text-align:right;font-variant-numeric:tabular-nums}td,th{padding:9px 20px;border-bottom:1px solid #e3ebe8}th{text-align:left}thead th{font-weight:550;font-size:13px;color:#53656a;background:#f7faf9}thead th:not(:first-child){text-align:right}
+td:nth-child(2){font:15px ui-monospace,Consolas,monospace}th small{display:block;color:#567075;font-weight:400}
+.good,.bad{font-size:13px;font-weight:650;display:inline-block;padding:5px 11px;border-radius:7px;white-space:nowrap}
+.good{background:#e2f5ee;color:#12654f}.bad{background:#ffe9dd;color:#983613}
+#result{padding:13px 22px;gap:12px;flex-wrap:nowrap;justify-content:flex-start;background:#fff8f1;color:#823710}
+#result.ok{background:#f1fbf7;color:#055943}#result code{white-space:nowrap;border:1px solid currentColor;padding:3px 8px;border-radius:6px}
+.tools{margin:18px 0 24px;justify-content:flex-start}.tools button{flex-grow:0}details{border-top:1px solid #ccdad7;padding:15px 0}
+summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;background:#102f36;color:#dfede7;padding:16px;border-radius:10px;font-weight:400}
+footer{color:#506468;padding:18px 0 35px;font-size:13px}footer a{color:inherit}#lang{padding:6px 12px}
+@media(max-width:640px){td,th{padding:12px 6px;font-size:14px}thead th{font-size:11px}td:nth-child(2){display:none}thead th:nth-child(2){display:none}.banner{padding:14px}.banner .digits{font-size:20px}select{padding:7px}#result{padding:14px;align-items:flex-start;font-size:14px}.good,.bad{font-size:12px;padding:4px 7px}.tools{gap:7px}.tools button{font-size:13px;padding:8px}.eyebrow{font-size:11px}}
+section{background:#e5efeb;border-radius:12px;padding:18px 20px;margin:6px 0 20px}
+section code{display:block;overflow-wrap:anywhere;user-select:all;line-height:1.75;color:#103f36;margin:8px 0}
+a{color:#0a584d;text-underline-offset:3px}section p,section nav{font-size:14px}nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+</style>
+<header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#11584e"/><path d="M7 10h16l-4-4M25 22H9l4 4" fill="none" stroke="#adf1cc" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"/><path d="M10 16h12" stroke="white" stroke-width="2.6"/></svg>StmtRecon</strong><button id="lang">English</button></header>
+<main>
+<div class="eyebrow" id="tag">Synthetic example · pain.001</div><h1 id="headline">The amounts match. Do the transfer counts?</h1><p id="intro"></p>
+<article>
+<div class="row banner"><div><p id="total"></p><span class="digits">100.00 EUR</span></div><div><p id="amount"></p><span class="digits">60.00 + 40.00</span></div><span class="good" id="matched"></span></div>
+<table><thead><tr id="labels"></tr></thead><tbody id="lines"></tbody></table>
+<div class="row" id="result" role="status"><code id="exit"></code><p id="explain"></p></div>
+</article>
+<div class="tools"><button id="fix"></button><button id="group"></button><button id="reset"></button></div>
+<details><summary id="dataLabel"></summary><pre id="data"></pre></details>
+<details><summary id="jsonLabel"></summary><pre id="json"></pre></details>
+<section><strong id="tryIt"></strong>
+<code>npx @stmtrecon/parser@1.1.0 demo pain001 --json</code>
+<p id="expect"></p><nav><a href="https://www.npmjs.com/package/@stmtrecon/parser" target="_blank" rel="noopener noreferrer">npm ↗</a>
+<a id="more" href="https://github.com/stmtrecon/stmtrecon-core/tree/main/examples" target="_blank" rel="noopener noreferrer"></a>
+<a id="reportIssue" href="https://github.com/stmtrecon/stmtrecon-core/issues/new?template=reconciliation.md" target="_blank" rel="noopener noreferrer"></a></nav></section>
+<footer><span id="note"></span><a href="https://github.com/stmtrecon/stmtrecon-core" rel="noopener noreferrer" target="_blank">GitHub ↗</a></footer>
+</main>
+<script>
+/* MIT License
+
+Copyright (c) 2026 StmtRecon Maintainers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
+(()=>{
+'use strict';
+function requireField(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+// A common integer scale keeps statement arithmetic exact across input formats.
+const scale = 18;
+const unit = 10n ** BigInt(scale);
+
+function decimal(value) {
+  requireField(typeof value === 'string' && /^[+-]?\d{1,36}(?:\.\d{0,18})?$/.test(value), 'Invalid decimal amount.');
+  const [whole, fraction = ''] = value.replace(/^[+-]/, '').split('.');
+  const magnitude = BigInt(whole) * unit + BigInt(fraction.padEnd(scale, '0'));
+  return value.startsWith('-') ? -magnitude : magnitude;
+}
+
+function unsigned(value) {
+  requireField(typeof value === 'string' && /^\d/.test(value), 'Expected an unsigned amount.');
+  return decimal(value);
+}
+
+function minor(value, digits = 2) {
+  requireField(typeof value === 'string' && /^[+-]?\d{1,36}$/.test(value), 'Invalid minor-unit amount.');
+  return BigInt(value) * 10n ** BigInt(scale - digits);
+}
+
+function currencyDigits(currency) {
+  return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+}
+
+function display(value, digits) {
+  if (value == null) return null;
+  const absolute = value < 0n ? -value : value;
+  const fraction = (absolute % unit).toString().padStart(scale, '0').replace(/0+$/, '').padEnd(digits, '0');
+  return (value < 0n ? '-' : '') + (absolute / unit) + (fraction && '.' + fraction);
+}
+
+function currencyOf(current, next) {
+  requireField(/^[A-Z]{3}$/.test(next ?? ''), 'Missing or invalid currency.');
+  requireField(!current || current === next, 'Multiple currencies cannot share one reconciliation.');
+  return next;
+}
+
+function report(format, header, currency, net, opening = null, closing = null, checks = []) {
+  const variance = opening !== null && net !== null && closing !== null ? opening + net - closing : null;
+  const digits = currency ? currencyDigits(currency) : 2;
+  const money = value => display(value, digits);
+  return {
+    format, header, currency, opening: money(opening), net: money(net), closing: money(closing),
+    balanced: variance === null ? null : variance === 0n, variance: money(variance),
+    controls: checks.map(([field, actual, declared]) => ({
+      field, actual: money(actual), declared: money(declared),
+      variance: money(actual - declared), matched: actual === declared
+    }))
+  };
+}
+
+
+function decode(text) {
+  return text.replace(/&(?:([a-z]+)|#(\d+)|#x([\da-fA-F]+));|&/g, (_, name, dec, hex) => {
+    const named = { amp: '&', lt: '<', gt: '>', apos: "'", quot: '"' };
+    if (name && Object.hasOwn(named, name)) return named[name];
+    const point = dec ? Number(dec) : hex ? parseInt(hex, 16) : NaN;
+    requireField(point === 9 || point === 10 || point === 13 ||
+      (point >= 32 && point <= 0xd7ff) || (point >= 0xe000 && point <= 0xfffd) ||
+      (point >= 0x10000 && point <= 0x10ffff), 'Invalid XML character reference.');
+    return String.fromCodePoint(point);
+  });
+}
+
+// Read only XML elements, quoted attributes and text. DTDs have no grammar here.
+function readXml(source) {
+  const token = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[[\s\S]*?\]\]>|<\/[A-Za-z_][\w.:-]*\s*>|<[A-Za-z_][\w.:-]*(?:\s+[A-Za-z_][\w.:-]*\s*=\s*(?:"[^"<]*"|'[^'<]*'))*\s*\/?>|[^<]+/gy;
+  const stack = [];
+  let root;
+  for (let offset = 0; offset < source.length;) {
+    const match = token.exec(source);
+    requireField(match, 'Malformed or unsupported XML.');
+    offset = token.lastIndex;
+    const raw = match[0];
+    const parent = stack.at(-1);
+    if (raw.startsWith('<!--') || raw.startsWith('<?')) continue;
+    if (raw.startsWith('</')) {
+      requireField(parent && raw.slice(2, -1).trimEnd() === parent.tag, 'Mismatched XML tags.');
+      stack.pop();
+    } else if (raw.startsWith('<![CDATA[') || !raw.startsWith('<')) {
+      const value = raw.startsWith('<') ? raw.slice(9, -3) : decode(raw);
+      if (parent) parent.text += value;
+      else requireField(!value.trim(), 'Unexpected text outside XML document.');
+    } else {
+      const tag = /^<([^\s/>]+)/.exec(raw)[1];
+      const parts = tag.split(':');
+      const attributes = Object.create(null);
+      const bindings = Object.create(parent?.bindings ?? null);
+      for (const attr of raw.matchAll(/\s+([\w.:-]+)\s*=\s*("([^"]*)"|'([^']*)')/g)) {
+        const key = attr[1];
+        requireField(!Object.hasOwn(attributes, key), 'Duplicate XML attribute.');
+        const value = decode(attr[3] ?? attr[4]);
+        attributes[key] = value;
+        if (key === 'xmlns') bindings[''] = value;
+        else if (key.startsWith('xmlns:')) bindings[key.slice(6)] = value;
+      }
+      const namespace = bindings[parts.length === 1 ? '' : parts[0]] ?? '';
+      requireField(parts.length === 1 || (parts.length === 2 && namespace), 'Invalid XML namespace prefix.');
+      const node = { tag, name: parts.at(-1), namespace, bindings, attributes, children: [], text: '' };
+      if (parent) parent.children.push(node);
+      else {
+        requireField(!root, 'Expected one XML document.');
+        root = node;
+      }
+      requireField(stack.length < 256, 'XML nesting limit exceeded.');
+      if (!raw.endsWith('/>')) stack.push(node);
+    }
+  }
+  requireField(root && !stack.length, 'Incomplete XML document.');
+  return root;
+}
+
+function children(node, name) {
+  return node?.children.filter(child => child.name === name && child.namespace === node.namespace) ?? [];
+}
+
+function child(node, name) {
+  const found = children(node, name);
+  requireField(found.length <= 1, 'Repeated XML field ' + name + '.');
+  return found[0];
+}
+
+function value(node, name) {
+  const field = child(node, name);
+  requireField(!field?.children.length, 'Expected text in XML field ' + name + '.');
+  return field?.text.trim();
+}
+
+
+function readSummary(fields, digits) {
+  const amounts = new Map();
+  for (let i = 0; i < fields.length;) {
+    if (i === fields.length - 1 && !fields[i]) break;
+    const [code, amount, , funds] = fields.slice(i, i + 4);
+    requireField(/^\d{3}$/.test(code), 'Invalid BAI2 summary group.');
+    if (['010', '015', '100', '400'].includes(code) && amount) {
+      requireField(!amounts.has(code), 'Repeated BAI2 ledger balance or total.');
+      amounts.set(code, minor(amount, digits));
+    }
+    i += 4;
+    if (funds === 'S') i += 3;
+    else if (funds === 'V') i += 2;
+    else if (funds === 'D') {
+      requireField(/^\d{1,3}$/.test(fields[i] ?? ''), 'Invalid BAI2 availability distribution.');
+      i += 1 + 2 * Number(fields[i]);
+    } else requireField(!funds || ['0', '1', '2', 'Z'].includes(funds), 'Unsupported BAI2 funds type.');
+  }
+  return amounts;
+}
+
+function textIndex(fields) {
+  switch (fields[3]) {
+    case 'S': return 9;
+    case 'V': return 8;
+    case 'D': return /^\d{1,3}$/.test(fields[4]) ? 7 + 2 * Number(fields[4]) : Infinity;
+    default: return 6;
+  }
+}
+
+// Before the text field, a slash ends the current field. Inside text it is literal.
+function appendDetail(fields, fragment) {
+  const index = textIndex(fields);
+  if (fields.length > index) {
+    fields[index] += fragment;
+    return;
+  }
+  for (const field of fragment.split(',')) fields.push(field);
+  const start = textIndex(fields);
+  if (fields.length > start) {
+    const text = fields.slice(start).join(',');
+    fields.length = start + 1;
+    fields[start] = /^\/\s*$/.test(text) ? '' : text;
+  } else {
+    fields[fields.length - 1] = fields.at(-1).replace(/\/\s*$/, '');
+  }
+}
+
+function bai2(text, transactions) {
+  const header = {};
+  const records = [];
+  for (const line of text.split('\n').filter(Boolean)) {
+    if (line.startsWith('16,')) {
+      const detail = [];
+      appendDetail(detail, line);
+      records.push(detail);
+    } else if (line.startsWith('88,')) {
+      const previous = records.at(-1);
+      requireField(previous && ['03', '16'].includes(previous[0]), 'Unexpected BAI2 continuation.');
+      if (previous[0] === '03') {
+        for (const field of line.slice(3).replace(/\/\s*$/, '').split(',')) previous.push(field);
+      } else {
+        appendDetail(previous, line.slice(3));
+      }
+    } else records.push(line.replace(/\/\s*$/, '').split(','));
+  }
+  const types = records.map(fields => fields[0]).join(' ');
+  requireField(/^01 02 03(?: 16)* 49 98 99$/.test(types), 'Expected a complete single-account BAI2 file.');
+  const [file, group, account] = records;
+  requireField(file[8] === '2', 'Expected BAI version 2.');
+  header.creationDate = file[3];
+  header.asOfDate = group[4];
+  const currency = currencyOf(null, account[2] || group[6] || 'USD');
+  requireField(Intl.supportedValuesOf('currency').includes(currency), 'Unsupported BAI2 implied currency scale.');
+  const digits = currencyDigits(currency);
+  const amounts = readSummary(account.slice(3), digits);
+  let net = null;
+  for (const fields of records) {
+    const [type, code, amount] = fields;
+    if (type !== '16') continue;
+    requireField(/^[1-6]\d\d$/.test(code), 'Unsupported BAI2 detail direction.');
+    requireField(/^\d+$/.test(amount), 'Expected unsigned BAI2 transaction amount.');
+    const signed = minor(amount, digits) * (Number(code) < 400 ? 1n : -1n);
+    net = (net ?? 0n) + signed;
+    transactions?.push({ code, amount: signed, remittance: fields[textIndex(fields)] ?? '' });
+  }
+  if (net === null && amounts.has('100') && amounts.has('400')) net = amounts.get('100') - amounts.get('400');
+  return report('BAI2', header, currency, net, amounts.get('010'), amounts.get('015'));
+}
+
+
+function mt940(text, transactions) {
+  const header = {};
+  let opening = null, closing = null, net = 0n, currency;
+  let readingNarrative = false;
+  for (const line of text.split('\n')) {
+    if (/^:\d{2}[A-Z]?:/.test(line)) readingNarrative = false;
+    if (/^:20:/.test(line)) {
+      requireField(header.reference === undefined, 'Expected one MT940 statement.');
+      header.reference = line.slice(4);
+    } else if (/^:28C:/.test(line)) {
+      header.statementNumber = line.slice(5);
+    } else if (/^:(60|62)[FM]:/.test(line)) {
+      const fields = /^:(60|62)[FM]:([CD])(\d{6})([A-Z]{3})(\d+,\d*)$/.exec(line);
+      requireField(fields, 'Invalid MT940 balance.');
+      const [, tag, direction, date, code, amount] = fields;
+      currency = currencyOf(currency, code);
+      const value = unsigned(amount.replace(',', '.')) * (direction === 'C' ? 1n : -1n);
+      if (tag === '60') {
+        requireField(opening === null && closing === null, 'Expected one MT940 opening balance.');
+        opening = value;
+        header.openingDate = date;
+      } else {
+        requireField(closing === null && opening !== null, 'Unexpected MT940 closing balance.');
+        closing = value;
+        header.closingDate = date;
+      }
+    } else if (line.startsWith(':61:')) {
+      requireField(opening !== null && closing === null, 'Unexpected MT940 entry.');
+      const fields = /^:61:(\d{6})(\d{4})?(RC|RD|C|D)[A-Z]?(\d+,\d*)(?=[A-Z])/.exec(line);
+      requireField(fields, 'Invalid MT940 entry.');
+      const [, valueDate, bookingDate, mark, amount] = fields;
+      const signed = unsigned(amount.replace(',', '.')) * (['C', 'RD'].includes(mark) ? 1n : -1n);
+      net += signed;
+      transactions?.push({ valueDate, bookingDate: bookingDate ?? null, mark, amount: signed, narrative: '' });
+    } else if (transactions?.length && closing === null && line.startsWith(':86:')) {
+      transactions.at(-1).narrative += line.slice(4);
+      readingNarrative = true;
+    } else if (readingNarrative && !line.startsWith('-}')) {
+      transactions.at(-1).narrative += line;
+    }
+  }
+  for (const tx of transactions ?? []) {
+    tx.subfields = Array.from(tx.narrative.matchAll(/\?(\d{2})([\s\S]*?)(?=\?\d{2}|$)/g),
+      ([, code, text]) => ({ code, text }));
+  }
+  requireField(opening !== null && closing !== null, 'Missing MT940 booked balance.');
+  return report('MT940', header, currency, net, opening, closing);
+}
+
+
+function camt053(message, transactions) {
+  const statement = child(message, 'Stmt');
+  requireField(statement, 'Missing camt.053 statement.');
+  const header = { messageId: value(child(message, 'GrpHdr'), 'MsgId'), statementId: value(statement, 'Id') };
+  let currency = value(child(statement, 'Acct'), 'Ccy');
+  if (currency !== undefined) currencyOf(null, currency);
+
+  function bookedAmount(record) {
+    const amount = child(record, 'Amt');
+    currency = currencyOf(currency, amount?.attributes.Ccy);
+    const direction = value(record, 'CdtDbtInd');
+    requireField(['CRDT', 'DBIT'].includes(direction), 'Invalid camt.053 credit/debit indicator.');
+    return unsigned(value(record, 'Amt')) * (direction === 'CRDT' ? 1n : -1n);
+  }
+
+  const balances = new Map();
+  for (const balance of children(statement, 'Bal')) {
+    const code = value(child(child(balance, 'Tp'), 'CdOrPrtry'), 'Cd');
+    if (!['OPBD', 'CLBD'].includes(code)) continue;
+    requireField(!balances.has(code), 'Ambiguous camt.053 booked balance.');
+    balances.set(code, bookedAmount(balance));
+  }
+  let net = 0n;
+  for (const entry of children(statement, 'Ntry')) {
+    const status = child(entry, 'Sts');
+    if (status) {
+      const code = value(status, 'Cd') ?? status.text.trim();
+      requireField(['BOOK', 'PDNG', 'INFO', 'FUTR'].includes(code), 'Unsupported camt.053 booking status.');
+      if (code !== 'BOOK') continue;
+    }
+    const amount = bookedAmount(entry);
+    net += amount;
+    if (transactions) {
+      const details = children(entry, 'NtryDtls').flatMap(group => children(group, 'TxDtls')).map(tx => ({
+        endToEndId: value(child(tx, 'Refs'), 'EndToEndId') ?? null,
+        remittance: children(child(tx, 'RmtInf'), 'Ustrd').map(line => line.text.trim()),
+        returnReason: value(child(child(tx, 'RtrInf'), 'Rsn'), 'Cd') ?? null
+      }));
+      transactions.push({ amount, details });
+    }
+  }
+  return report('camt.053', header, currency ?? null, net, balances.get('OPBD'), balances.get('CLBD'));
+}
+
+
+function checkCount(node, scope, actual, counts) {
+  const raw = value(node, 'NbOfTxs');
+  if (raw === undefined) return;
+  // Max15NumericText fits in a safe integer and may have leading zeros.
+  requireField(/^\d{1,15}$/.test(raw), 'Invalid pain.001 ' + scope + ' NbOfTxs.');
+  const declared = Number(raw);
+  counts.push({ field: scope + ' transactions', actual, declared,
+    variance: actual - declared, matched: actual === declared });
+}
+
+function pain001(message, transactions) {
+  const group = child(message, 'GrpHdr');
+  requireField(group, 'Missing pain.001 group header.');
+  const header = { messageId: value(group, 'MsgId'), creationDateTime: value(group, 'CreDtTm') };
+  const payments = children(message, 'PmtInf');
+  requireField(payments.length, 'Missing pain.001 payment information.');
+  let currency, total = 0n;
+  const checks = [];
+  const counts = [];
+  let totalCount = 0;
+  for (const [index, payment] of payments.entries()) {
+    const transfers = children(payment, 'CdtTrfTxInf');
+    requireField(transfers.length, 'Missing pain.001 transfer.');
+    checkCount(payment, 'payment ' + (index + 1), transfers.length, counts);
+    totalCount += transfers.length;
+    let subtotal = 0n;
+    for (const transfer of transfers) {
+      const amount = child(transfer, 'Amt');
+      const instructed = child(amount, 'InstdAmt');
+      requireField(instructed, 'Expected pain.001 instructed amount.');
+      currency = currencyOf(currency, instructed.attributes.Ccy);
+      const instructedAmount = unsigned(value(amount, 'InstdAmt'));
+      subtotal += instructedAmount;
+      transactions?.push({ amount: -instructedAmount,
+        endToEndId: value(child(transfer, 'PmtId'), 'EndToEndId') ?? null });
+    }
+    const declared = value(payment, 'CtrlSum');
+    if (declared !== undefined) checks.push(['payment ' + (index + 1) + ' control sum', subtotal, unsigned(declared)]);
+    total += subtotal;
+  }
+  const declared = value(group, 'CtrlSum');
+  if (declared !== undefined) checks.push(['group control sum', total, unsigned(declared)]);
+  checkCount(group, 'group', totalCount, counts);
+  const result = report('pain.001', header, currency, -total, null, null, checks);
+  if (counts.length) result.transactionCounts = counts;
+  return result;
+}
+
+
+function cents(field) {
+  requireField(/^\d+$/.test(field), 'Invalid NACHA amount.');
+  return minor(field);
+}
+
+function nacha(text, transactions) {
+  const records = text.includes('\n') ? text.split('\n') : text.match(/.{1,94}/g);
+  requireField(records.every(line => /^[\x20-\x7e]{94}$/.test(line)), 'Expected 94-column ASCII NACHA records.');
+  const types = records.map(line => /^9{94}$/.test(line) ? 'P' : line[0]).join('');
+  requireField(/^1(?:5(?:67*)+8)+9P*$/.test(types), 'Incomplete or unsupported NACHA file structure.');
+  requireField(records[0].slice(34, 40) === '094101', 'Invalid NACHA file header.');
+  const header = { creationDate: records[0].slice(23, 29), fileIdModifier: records[0][33] };
+  let debits = 0n, credits = 0n, batchDebits = 0n, batchCredits = 0n, batch = 0;
+  const checks = [];
+  for (const line of records) {
+    if (line[0] === '5') {
+      requireField(['PPD', 'CCD', 'WEB', 'TEL', 'CTX'].includes(line.slice(50, 53)), 'Unsupported NACHA entry class.');
+      batch++;
+      batchCredits = 0n;
+      batchDebits = 0n;
+    } else if (line[0] === '6') {
+      const code = line.slice(1, 3);
+      const amount = cents(line.slice(29, 39));
+      requireField(['22', '23', '27', '28', '32', '33', '37', '38'].includes(code), 'Unsupported NACHA transaction code.');
+      if (code.endsWith('3') || code.endsWith('8')) requireField(amount === 0n, 'Non-zero NACHA prenotification.');
+      const credit = ['22', '23', '32', '33'].includes(code);
+      if (credit) batchCredits += amount;
+      else batchDebits += amount;
+      transactions?.push({ batch, code, amount: credit ? amount : -amount,
+        trace: line.slice(79), addenda: [] });
+    } else if (transactions && line[0] === '7') {
+      const type = line.slice(1, 3);
+      const data = type === '05' ? line.slice(3, 83).trimEnd() : line.slice(3);
+      transactions.at(-1).addenda.push({ type, data });
+    } else if (line[0] === '8') {
+      debits += batchDebits;
+      credits += batchCredits;
+      checks.push(['batch ' + batch + ' debits', batchDebits, cents(line.slice(20, 32))],
+        ['batch ' + batch + ' credits', batchCredits, cents(line.slice(32, 44))]);
+    } else if (line[0] === '9' && !line.startsWith('9'.repeat(94))) {
+      checks.push(['file debits', debits, cents(line.slice(31, 43))], ['file credits', credits, cents(line.slice(43, 55))]);
+    }
+  }
+  return report('NACHA', header, 'USD', credits - debits, null, null, checks);
+}
+
+
+function bacs(text, transactions) {
+  const records = text.split('\n');
+  const types = records.map(line => /^\d/.test(line) ? 'data' : line.slice(0, 4)).join(' ');
+  requireField(/^(?:VOL1 )?(?:HDR1 )?(?:HDR2 )?UHL1 (?:data )+(?:EOF1 )?(?:EOF2 )?UTL1$/.test(types),
+    'Expected a single UK BACS 18 submission with a UTL1 trailer.');
+  const userHeader = records.find(line => line.startsWith('UHL1'));
+  requireField(userHeader.slice(20, 22) === '00', 'Unsupported BACS currency code.');
+  const header = { processingDay: userHeader.slice(4, 10).trim() };
+  let credits = 0n, debits = 0n;
+  for (const line of records) {
+    if (!/^\d/.test(line)) continue;
+    requireField([100, 106].includes(line.length) && /^\d{14}/.test(line), 'Invalid BACS standard record.');
+    const code = line.slice(15, 17);
+    const field = line.slice(35, 46);
+    requireField(/^\d{11}$/.test(field), 'Invalid BACS amount.');
+    const amount = minor(field);
+    const credit = ['99', 'Z4', 'Z5'].includes(code);
+    if (credit) credits += amount;
+    else if (['01', '17', '18', '19'].includes(code)) debits += amount;
+    else if (['0N', '0C', '0S'].includes(code)) requireField(amount === 0n, 'Non-zero BACS mandate instruction.');
+    else throw new Error('Unsupported BACS transaction code.');
+    if (transactions) {
+      const reference = line.slice(64, 82).trimEnd();
+      transactions.push({ code, amount: credit ? amount : -amount, reference,
+        contra: reference === 'CONTRA' && line.slice(0, 14) === line.slice(17, 31) });
+    }
+  }
+  const trailer = records.at(-1);
+  requireField(/^UTL1\d{26}/.test(trailer), 'Invalid BACS monetary controls.');
+  return report('UK BACS 18', header, 'GBP', credits - debits, null, null, [
+    ['file debits', debits, minor(trailer.slice(4, 17))], ['file credits', credits, minor(trailer.slice(17, 30))]
+  ]);
+}
+
+
+function identify(input) {
+  requireField(typeof input === 'string' || input instanceof Uint8Array, 'Expected text or UTF-8 bytes.');
+  const decoded = typeof input === 'string' ? input : new TextDecoder('utf-8', { fatal: true }).decode(input);
+  const text = decoded.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '');
+  if (text.trimStart().startsWith('<')) {
+    const root = readXml(text);
+    requireField(root.name === 'Document', 'Expected an ISO 20022 Document.');
+    for (const [format, tag, parse] of [
+      ['camt.053', 'BkToCstmrStmt', camt053], ['pain.001', 'CstmrCdtTrfInitn', pain001]
+    ]) {
+      const message = child(root, tag);
+      if (!message) continue;
+      requireField(root.children.length === 1, 'Expected one ISO 20022 message.');
+      const prefix = 'urn:iso:std:iso:20022:tech:xsd:' + format + '.';
+      requireField(!root.namespace || (root.namespace.startsWith(prefix) &&
+        /^\d{3}\.\d{2}$/.test(root.namespace.slice(prefix.length))), 'Unexpected ISO 20022 namespace.');
+      return { format, parse, body: message };
+    }
+  } else {
+    if (/^01,/.test(text)) return { format: 'BAI2', parse: bai2, body: text };
+    if (/^(?:VOL1|HDR1|UHL1)/.test(text)) return { format: 'UK BACS 18', parse: bacs, body: text };
+    if (/^101/.test(text)) return { format: 'NACHA', parse: nacha, body: text };
+    if (/^:60[FM]:/m.test(text) && /^(?:\{[124]:|:(?:20|25|28C|60[FM]):)/.test(text)) {
+      const swiftType = /\{2:[IO](\d{3})/.exec(text);
+      requireField(!swiftType || swiftType[1] === '940', 'Unsupported SWIFT message type.');
+      return { format: 'MT940', parse: mt940, body: text };
+    }
+  }
+  throw new Error('Unrecognized file format.');
+}
+
+function detectFormat(input) {
+  return identify(input).format;
+}
+
+function inspect(input, options) {
+  const { parse, body } = identify(input);
+  if (options?.transactions !== true) return parse(body);
+  const transactions = [];
+  const summary = parse(body, transactions);
+  const digits = summary.currency ? currencyDigits(summary.currency) : 2;
+  for (const row of transactions) row.amount = display(row.amount, digits);
+  return { ...summary, transactions };
+}
+
+const sample="<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Synthetic reconciliation excerpt. Never submit to a bank. -->\n<Document xmlns=\"urn:iso:std:iso:20022:tech:xsd:pain.001.001.09\">\n  <CstmrCdtTrfInitn>\n    <GrpHdr>\n      <MsgId>SYNTHETIC-COUNTS</MsgId>\n      <CreDtTm>2026-01-02T09:00:00Z</CreDtTm>\n      <NbOfTxs>3</NbOfTxs>\n      <CtrlSum>100.00</CtrlSum>\n    </GrpHdr>\n    <PmtInf>\n      <PmtInfId>SYN-A</PmtInfId>\n      <NbOfTxs>2</NbOfTxs>\n      <CtrlSum>60.00</CtrlSum>\n      <CdtTrfTxInf>\n        <PmtId><EndToEndId>SYN-A1</EndToEndId></PmtId>\n        <Amt><InstdAmt Ccy=\"EUR\">60.00</InstdAmt></Amt>\n      </CdtTrfTxInf>\n    </PmtInf>\n    <PmtInf>\n      <PmtInfId>SYN-B</PmtInfId>\n      <NbOfTxs>1</NbOfTxs>\n      <CtrlSum>40.00</CtrlSum>\n      <CdtTrfTxInf>\n        <PmtId><EndToEndId>SYN-B1</EndToEndId></PmtId>\n        <Amt><InstdAmt Ccy=\"EUR\">15.00</InstdAmt></Amt>\n      </CdtTrfTxInf>\n      <CdtTrfTxInf>\n        <PmtId><EndToEndId>SYN-B2</EndToEndId></PmtId>\n        <Amt><InstdAmt Ccy=\"EUR\">25.00</InstdAmt></Amt>\n      </CdtTrfTxInf>\n    </PmtInf>\n  </CstmrCdtTrfInitn>\n</Document>\n";
+const id=x=>document.getElementById(x);
+let english=!navigator.language.toLowerCase().startsWith('es');
+let numbers=[2,1,3];
+const t=(es,en)=>english?en:es;
+function render(){
+ document.documentElement.lang=t('es','en');
+ const strings={
+  tryIt:t('Prueba el ejemplo original con Node.js 20 o posterior','Run the original example with Node.js 20 or later'),
+  expect:t('El ejemplo incluido siempre reproduce los dos errores iniciales. El código de salida 2 es el resultado esperado.','The bundled file always reproduces the two original discrepancies. Expect exit code 2.'),
+  more:t('Ver los seis ejemplos ↗','Explore all six examples ↗'),
+  reportIssue:t('Informar con datos ficticios ↗','Report with synthetic data ↗'),
+  tag:t('Ejemplo sintético · pain.001 · recuentos por lote','Synthetic example · pain.001 · batch counts'),
+  lang:t('English','Español'), headline:t('Los importes cuadran. ¿Y las transferencias?','The amounts match. Do the transfer counts?'),
+  intro:t('El primer lote tiene una transferencia de 60 €. El segundo tiene dos, de 15 € y 25 €. Cambia los recuentos declarados para ver qué detecta el programa.','The first batch has one €60 transfer. The second has two, for €15 and €25. Change the declared counts to see what the parser detects.'),
+  total:t('Total del fichero','File total'),amount:t('Importes por lote','Batch amounts'),matched:t('✓ Las tres sumas cuadran','✓ All three sums match'),
+  fix:t('Corregir los recuentos','Match all counts'),group:t('Probar error de cabecera','Try a header error'),reset:t('Restablecer ejemplo','Reset example'),
+  dataLabel:t('Ver XML sintético','View synthetic XML'),jsonLabel:t('Ver resultado JSON','View JSON report'),
+  note:t('Procesamiento local · Sin datos de clientes · Ejemplo abreviado, no apto para pagos.','Runs locally · No customer data · Abridged example, unsuitable for payment submission.')};
+ for(const [k,v] of Object.entries(strings))id(k).textContent=v;
+ const l=t(['Ámbito','Importe (€)','Real','Declarado','Control'],['Scope','Amount (€)','Actual','Declared','Check']);
+ id('labels').innerHTML=l.map(s=>'<th scope="col">'+s+'</th>').join('');
+ const names=t(['Lote 1','Lote 2','Fichero'],['Batch 1','Batch 2','File']);
+ id('lines').innerHTML=names.map((name,i)=>'<tr><th scope="row">'+name+'<small>'+['SYN-A','SYN-B','GrpHdr'][i]+'</small></th><td>'+['60.00','40.00','100.00'][i]+'</td><td></td><td><select aria-label="'+name+' · '+l[3]+'">'+[0,1,2,3,4,5].map(n=>'<option>'+n+'</option>').join('')+'</select></td><td><span></span></td></tr>').join('');
+ document.querySelectorAll('select').forEach((el,i)=>{el.value=numbers[i];el.onchange=()=>{numbers[i]=Number(el.value);refresh()}});
+ refresh();
+}
+function refresh(){
+ let next=0;
+ const xml=sample.replace(/<NbOfTxs>\d+<\/NbOfTxs>/g,()=>'<NbOfTxs>'+numbers[[2,0,1][next++]]+'</NbOfTxs>');
+ const parsed=inspect(xml);
+ const checks=parsed.transactionCounts;
+ checks.forEach(({actual,variance,matched},i)=>{
+   const cells=id('lines').rows[i].cells;
+   cells[2].textContent=actual;
+   const chip=cells[4].firstElementChild;
+   chip.className=matched?'good':'bad';
+   chip.textContent=matched?t('✓ Cuadra','✓ Match'):(variance>0?'+':'−')+Math.abs(variance)+' '+t('dif.','diff.');
+ });
+ const ok=checks.every(c=>c.matched);
+ const onlyGroup=checks[0].matched&&checks[1].matched;
+ id('result').className=ok?'row ok':'row';
+ id('exit').textContent='exit '+(ok?0:2);
+ id('explain').textContent=ok?t('Los dos lotes y el fichero coinciden con sus declaraciones.','Both batches and the file match their declarations.'):
+ onlyGroup?t('Los lotes cuadran. El recuento declarado en la cabecera difiere del total real.','Both batches match. The header count differs from the actual total.'):
+ checks[2].matched&&checks[0].variance===-checks[1].variance?t('Las diferencias se compensan. Revisar solo la cabecera ocultaría los dos errores.','The differences cancel out. Checking only the header would miss both errors.'):
+ t('Hay discrepancias en los recuentos. La diferencia es el número real menos el declarado.','Count discrepancy. The difference is the actual count minus the declared count.');
+ id('data').textContent=xml;id('json').textContent=JSON.stringify(parsed,null,2);
+}
+id('lang').onclick=()=>{english=!english;render()};
+for(const [button,preset] of Object.entries({fix:[1,2,3],group:[1,2,4],reset:[2,1,3]}))id(button).onclick=()=>{numbers=preset.slice();render()};
+render();
+})();
+</script></html>
