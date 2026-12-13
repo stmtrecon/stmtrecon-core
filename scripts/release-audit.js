@@ -56,7 +56,7 @@ test('OPSEC: release identity, Git configuration and history, npm dry-run and pa
   const fallback = join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js');
   const listing = command(process.execPath, [npm || fallback, 'pack', '--dry-run', '--json', '--ignore-scripts']);
   const [pack] = JSON.parse(listing);
-  assert.equal(pack.id, '@stmtrecon/parser@1.0.1');
+  assert.equal(pack.id, '@stmtrecon/parser@1.1.0');
   const allowed = ['LICENSE', 'README.md', 'package.json', 'bin/stmtrecon.js', 'src/index.js', 'src/report.js',
     'src/xml.js', ...['bacs', 'bai2', 'camt053', 'mt940', 'nacha', 'pain001'].map(name => 'src/parsers/' + name + '.js'),
     ...['README.md', 'bai2-multi-continuation.bai2', 'mt940-sepa-structured-86.sta', 'camt053-iso20022-returns.xml', 'pain001-count-mismatch.xml',

@@ -1,16 +1,28 @@
-# @stmtrecon/parser
+# StmtRecon · bank statement parser and payment checks
 
-Zero-dependency JavaScript parser and CLI for BAI2, MT940, ISO 20022 camt.053, NACHA and UK BACS Standard 18. Use the ESM SDK in JavaScript or TypeScript to reconcile balances, inspect remittance references and check payment totals on Node.js 20+.
+[`@stmtrecon/parser`](https://www.npmjs.com/package/@stmtrecon/parser) is a zero-dependency JavaScript library and CLI for Node.js 20+. Read BAI2, MT940, ISO 20022 camt.053 and pain.001, NACHA and UK BACS Standard 18. Reconcile balances, extract payment references and check totals locally using exact decimal arithmetic.
+
+**[Try the interactive pain.001 demo](https://stmtrecon.github.io/stmtrecon-core/)** · [Sample files](https://github.com/stmtrecon/stmtrecon-core/tree/main/examples) · [Report a discrepancy](https://github.com/stmtrecon/stmtrecon-core/issues/new?template=reconciliation.md)
 
 ## Quickstart
 
-From the [source checkout](https://github.com/stmtrecon/stmtrecon-core), inspect a synthetic statement without installing anything.
+Start with a synthetic statement in any directory. No bank file or account is required.
 
 ```sh
-node bin/stmtrecon.js inspect examples/bai2-multi-continuation.bai2
+npx @stmtrecon/parser@1.1.0 demo
 ```
 
-The report shows USD 5,000.00 opening, USD 1,275.00 in net movements and USD 6,275.00 closing. To use the released CLI on your own file, run `npx @stmtrecon/parser inspect statement.bai2 --json`. For offline use, install the package once with `npm install -g @stmtrecon/parser`, then run `stmtrecon inspect <file> [--json]`. File contents stay local.
+The BAI2 example opens at USD 5,000.00, moves by USD 1,275.00 and closes at USD 6,275.00. The report shows `Balanced true`.
+
+Now try two batches with the right total but incorrect transaction counts.
+
+```sh
+npx @stmtrecon/parser@1.1.0 demo pain001 --json
+```
+
+Expect exit code **2**. The first batch is one transfer short, the second has one extra and the file still totals EUR 100.00. The other demo names are `bai2` (default), `camt053`, `nacha`, `bacs` and `mt940`. The MT940 example intentionally has a one-cent discrepancy.
+
+For local files, install once with `npm install -g @stmtrecon/parser`, then run `stmtrecon inspect statement.bai2 --json`. The CLI reads the file locally. Keep report output private and share only invented data in issues.
 
 | Exit | Meaning |
 | --- | --- |
@@ -18,9 +30,24 @@ The report shows USD 5,000.00 opening, USD 1,275.00 in net movements and USD 6,2
 | 2 | Inspection succeeded and found a balance, monetary control or transaction count mismatch. The full report goes to stdout. |
 | 1 | Invalid arguments, unreadable input or parsing error. With `--json`, stderr contains a JSON error. |
 
+## Use the library
+
+Install with `npm install @stmtrecon/parser`. Save this as `check.mjs` and run `node check.mjs`.
+
+```js
+import { inspect } from '@stmtrecon/parser';
+
+const statement = [
+  ':20:SYNTHETIC', ':25:0000', ':28C:1/1', ':60F:C260101EUR100,00',
+  ':61:260102D12,50NTRFDEMO', ':62F:C260102EUR87,50'
+].join('\n');
+const result = inspect(statement, { transactions: true });
+console.log(result.balanced, result.transactions[0].amount); // true -12.50
+```
+
 ## Four SDK recipes
 
-In an application, install the SDK with `npm install @stmtrecon/parser`. The six synthetic files ship in the package and in the [examples directory](examples/README.md). To run any snippet below, save it as a `.mjs` file in the checkout root and run it with Node.js. In the checkout the package import resolves locally.
+The six synthetic files ship in the package and in the [examples directory](https://github.com/stmtrecon/stmtrecon-core/tree/main/examples). To run any snippet below, save it as a `.mjs` file in the checkout root and run it with Node.js. In the checkout the package import resolves locally.
 
 ### 1. Recover a BAI2 reference split across two 88 records
 
@@ -135,7 +162,7 @@ counts. The property is absent when no counts are declared. Invalid counts (anyt
 ## Development
 
 Run `npm test` in a checkout with Node.js 20+ to check the public API, CLI and synthetic fixtures.
-No install step is needed. See [Contributing](CONTRIBUTING.md) to report a discrepancy with invented data.
+No install step is needed. See [Contributing](https://github.com/stmtrecon/stmtrecon-core/blob/main/CONTRIBUTING.md) to report a discrepancy with invented data.
 
 Maintainers run `npm run test:release` in the release checkout to run the same suite plus the existing
 Git identity, privacy and package checks. The npm `prepublishOnly` hook also runs this command.
