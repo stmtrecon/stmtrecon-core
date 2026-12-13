@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic reconciliation excerpt. Never submit to a bank. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
+  <CstmrCdtTrfInitn>
+    <GrpHdr>
+      <MsgId>SYNTHETIC-COUNTS</MsgId>
+      <CreDtTm>2026-01-02T09:00:00Z</CreDtTm>
+      <NbOfTxs>3</NbOfTxs>
+      <CtrlSum>100.00</CtrlSum>
+    </GrpHdr>
+    <PmtInf>
+      <PmtInfId>SYN-A</PmtInfId>
+      <NbOfTxs>2</NbOfTxs>
+      <CtrlSum>60.00</CtrlSum>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>SYN-A1</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">60.00</InstdAmt></Amt>
+      </CdtTrfTxInf>
+    </PmtInf>
+    <PmtInf>
+      <PmtInfId>SYN-B</PmtInfId>
+      <NbOfTxs>1</NbOfTxs>
+      <CtrlSum>40.00</CtrlSum>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>SYN-B1</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">15.00</InstdAmt></Amt>
+      </CdtTrfTxInf>
+      <CdtTrfTxInf>
+        <PmtId><EndToEndId>SYN-B2</EndToEndId></PmtId>
+        <Amt><InstdAmt Ccy="EUR">25.00</InstdAmt></Amt>
+      </CdtTrfTxInf>
+    </PmtInf>
+  </CstmrCdtTrfInitn>
+</Document>

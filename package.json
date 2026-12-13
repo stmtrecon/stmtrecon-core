@@ -28,7 +28,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "test:release": "npm test && node --test scripts/release-audit.js",
+    "prepublishOnly": "npm run test:release"
   },
   "publishConfig": {
     "access": "public"

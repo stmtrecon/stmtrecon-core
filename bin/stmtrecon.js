@@ -15,6 +15,10 @@ function table(result) {
   for (const check of result.controls) {
     rows.push([check.field, check.matched ? 'matched' : 'mismatch (variance ' + check.variance + ')']);
   }
+  for (const check of result.transactionCounts ?? []) {
+    const status = check.matched ? 'matched' : 'mismatch';
+    rows.push([check.field, status + ' (actual ' + check.actual + ', declared ' + check.declared + ')']);
+  }
   const width = rows.reduce((longest, [label]) => Math.max(longest, label.length), 0);
   return rows.map(([label, value]) => label.padEnd(width) + '  ' + (value ?? 'N/A')).join('\n') +
     '\n\nMulti-tab Excel and batch processing: https://stmtrecon.com';
@@ -37,7 +41,8 @@ async function main() {
   }
   const result = inspect(data);
   console.log(json ? JSON.stringify(result, null, 2) : table(result));
-  if (result.balanced === false || result.controls.some(check => !check.matched)) process.exitCode = 2;
+  if (result.balanced === false || result.controls.some(check => !check.matched) ||
+      result.transactionCounts?.some(check => !check.matched)) process.exitCode = 2;
 }
 
 main().catch(error => {

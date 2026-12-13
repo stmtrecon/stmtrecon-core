@@ -15,12 +15,12 @@ The report shows USD 5,000.00 opening, USD 1,275.00 in net movements and USD 6,2
 | Exit | Meaning |
 | --- | --- |
 | 0 | Inspection succeeded and all applicable checks passed. |
-| 2 | Inspection succeeded and found a balance or monetary control mismatch. The full report goes to stdout. |
+| 2 | Inspection succeeded and found a balance, monetary control or transaction count mismatch. The full report goes to stdout. |
 | 1 | Invalid arguments, unreadable input or parsing error. With `--json`, stderr contains a JSON error. |
 
 ## Four SDK recipes
 
-In an application, install the SDK with `npm install @stmtrecon/parser`. The five synthetic files ship in the package and in the [examples directory](examples/README.md). To run any snippet below, save it as a `.mjs` file in the checkout root and run it with Node.js. In the checkout the package import resolves locally.
+In an application, install the SDK with `npm install @stmtrecon/parser`. The six synthetic files ship in the package and in the [examples directory](examples/README.md). To run any snippet below, save it as a `.mjs` file in the checkout root and run it with Node.js. In the checkout the package import resolves locally.
 
 ### 1. Recover a BAI2 reference split across two 88 records
 
@@ -99,11 +99,24 @@ Ledger variance is `opening + net - closing`. Amounts use integer arithmetic wit
 | BAI2 | One group and account, one physical record per line. Ledger codes 010/015, signed type 16 details and currency-specific implied decimals. Summary-only net requires both 100 and 400. |
 | MT940 | One statement or page. Booked balances 60F/M and 62F/M, signed 61 entries including RC/RD, multiline 86 narratives and ordered `?nn` subfields. |
 | camt.053 | One statement and currency. OPBD/CLBD balances and booked entries. Explicit pending, informational and future entries are excluded. Reads default and prefixed XML namespaces. |
-| pain.001 | One credit-transfer initiation and instructed currency. Outgoing amounts have negative signs. Group and payment-information control sums are checked when declared. |
+| pain.001 | One credit-transfer initiation and instructed currency. Outgoing amounts have negative signs. The parser checks declared control sums and transaction counts for the group and each payment block. |
 | NACHA | Domestic USD checking/savings entries and prenotifications in PPD, CCD, WEB, TEL and CTX batches. Reads 94-column records with or without line breaks. Compares debit and credit totals at batch and file level. |
 | UK BACS 18 | One GBP submission. Reads 100/106-column details, includes contra entries and compares UTL1 debit and credit totals. |
 
 Inspection checks the financial fields above. The fixture tests also verify BAI2 trailer values, NACHA hashes and record counts. Clearing eligibility and full schema validation are outside the SDK's scope.
+
+### Check a payment batch even when the file total matches
+
+Run `node bin/stmtrecon.js inspect examples/pain001-count-mismatch.xml --json` from this checkout.
+The three transfers add up to EUR 100.00. The group count and all monetary sums match. The two
+payment blocks have their counts reversed, so the CLI returns 2. Earlier versions checked only the sums.
+
+When a pain.001 file declares `NbOfTxs`, `inspect` adds `transactionCounts` alongside the existing
+monetary `controls`. Each count check contains a `field`, integer `actual` and `declared` values,
+the signed integer `variance` (actual minus declared) and a boolean `matched`. The parser counts
+direct `CdtTrfTxInf` elements per `PmtInf` and their total for `GrpHdr`. It checks only declared
+counts. The property is absent when no counts are declared. Invalid counts (anything other than
+1–15 digits after trimming) raise a parse error and the CLI returns 1.
 
 ## MIT package and Air-Gapped Workspace
 
@@ -121,4 +134,9 @@ Inspection checks the financial fields above. The fixture tests also verify BAI2
 
 ## Development
 
-Run `npm test` in the Git checkout to check the public API, CLI, synthetic fixtures, package contents and release identity. Run `npm pack --dry-run` to inspect the npm file list and package size.
+Run `npm test` in a checkout with Node.js 20+ to check the public API, CLI and synthetic fixtures.
+No install step is needed. See [Contributing](CONTRIBUTING.md) to report a discrepancy with invented data.
+
+Maintainers run `npm run test:release` in the release checkout to run the same suite plus the existing
+Git identity, privacy and package checks. The npm `prepublishOnly` hook also runs this command.
+Use `npm pack --dry-run` to inspect the npm file list and package size without publishing.
