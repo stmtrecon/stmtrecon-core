@@ -30,6 +30,8 @@ footer{color:#506468;padding:18px 0 35px;font-size:13px}footer a{color:inherit}#
 section{background:#e5efeb;border-radius:12px;padding:18px 20px;margin:6px 0 20px}
 section code{display:block;overflow-wrap:anywhere;user-select:all;line-height:1.75;color:#103f36;margin:8px 0}
 a{color:#0a584d;text-underline-offset:3px}section p,section nav{font-size:14px}nav{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+#replay{margin-inline-start:auto;font-size:15px;font-weight:600;padding:8px 0}
+@media(max-width:640px){#replay{margin-inline-start:0}}
 </style>
 <header><strong><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#11584e"/><path d="M7 10h16l-4-4M25 22H9l4 4" fill="none" stroke="#adf1cc" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"/><path d="M10 16h12" stroke="white" stroke-width="2.6"/></svg>StmtRecon</strong><button id="lang">English</button></header>
 <main>
@@ -39,7 +41,8 @@ a{color:#0a584d;text-underline-offset:3px}section p,section nav{font-size:14px}n
 <table><thead><tr id="labels"></tr></thead><tbody id="lines"></tbody></table>
 <div class="row" id="result" role="status"><code id="exit"></code><p id="explain"></p></div>
 </article>
-<div class="tools"><button id="fix"></button><button id="group"></button><button id="reset"></button></div>
+<div class="tools"><button id="fix"></button><button id="group"></button><button id="reset"></button>
+<a id="replay" href="./replay.html">MT940 · Try the €50 test →</a></div>
 <details><summary id="dataLabel"></summary><pre id="data"></pre></details>
 <details><summary id="jsonLabel"></summary><pre id="json"></pre></details>
 <section><strong id="tryIt"></strong>
@@ -581,6 +584,7 @@ function render(){
   tryIt:t('Prueba el ejemplo original con Node.js 20 o posterior','Run the original example with Node.js 20 or later'),
   expect:t('El ejemplo incluido siempre reproduce los dos errores iniciales. El código de salida 2 es el resultado esperado.','The bundled file always reproduces the two original discrepancies. Expect exit code 2.'),
   more:t('Ver los seis ejemplos ↗','Explore all six examples ↗'),
+  replay:t('MT940 · Prueba de los 50 € →','MT940 · Try the €50 test →'),
   reportIssue:t('Informar con datos ficticios ↗','Report with synthetic data ↗'),
   tag:t('Ejemplo sintético · pain.001 · recuentos por lote','Synthetic example · pain.001 · batch counts'),
   lang:t('English','Español'), headline:t('Los importes cuadran. ¿Y las transferencias?','The amounts match. Do the transfer counts?'),
