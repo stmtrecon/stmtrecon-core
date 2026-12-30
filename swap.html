@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AA+5vGKHSKICxmh8pJA5cv4PuM06XNkO2sKT7dzY80M='; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>The €75 test · Can you spot the wrong bank import? | StmtRecon</title>
+<meta name="description" content="Two exports balance. Only one preserves every invoice reference. Try the puzzle and test an ERP sandbox with free MT940 and camt.053.001.08 files.">
+<link rel="canonical" href="https://stmtrecon.github.io/stmtrecon-core/swap.html">
+<meta property="og:title" content="Both exports balance. Which one is wrong?">
+<meta property="og:description" content="A €75 puzzle with three payments. Try it, then test your own bank importer offline.">
+<meta property="og:type" content="website">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142923;background:#f7f6f0;font:16px/1.48 'Segoe UI',system-ui,sans-serif;--g:#006344;--l:#c9d4ca;--m:#465e56}main,header,footer{max-width:1070px;margin:auto;padding:0 24px}header,nav,footer,.line,.actions,.metrics{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{height:74px}nav{gap:20px}a{color:var(--g);text-underline-offset:4px;font-weight:600}a:hover{color:#003626}button,.btn{line-height:1.3;font-family:inherit;font-weight:600;font-size:15px;border:1px solid var(--g);color:var(--g);background:transparent;padding:12px 17px;border-radius:8px;cursor:pointer;text-decoration:none;text-align:center}button:hover,.btn:hover{background:#e2f1e8}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #006cb1;outline-offset:3px}#lang{padding:7px 12px;font-size:13px;border-color:var(--l)}
+.brand{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:720;letter-spacing:-.7px;color:inherit;text-decoration:none}.mark{background:var(--g);color:white;border-radius:8px;display:grid;place-items:center;width:32px;height:32px;font:bold 20px Georgia}main{padding-bottom:10px}.hero{padding:30px 0 25px;border-top:1px solid var(--l)}.tag,.stamp,th{font:600 12px/1.45 Consolas,monospace;text-transform:uppercase;letter-spacing:1.2px;color:var(--g)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(34px,5vw,62px);line-height:1.03;letter-spacing:-.055em;margin:12px 0 18px;font-weight:680}em{font-family:Georgia,serif;color:var(--g);font-weight:400}p{color:var(--m);max-width:78ch}.source{border-radius:12px;background:#153b32;color:white;padding:15px 20px}.source .stamp{color:#9fe1ba;white-space:nowrap}.tokens{display:flex;gap:14px 28px;flex-wrap:wrap;font:16px/1.6 Consolas,monospace}.tokens b{color:#a7e5c4}.metrics{justify-content:flex-start;flex-wrap:wrap;font:600 14px/1.5 Consolas,monospace;color:var(--g);gap:8px 26px;margin:17px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.card{background:white;border:1px solid var(--l);border-radius:13px;padding:20px}.card h2{font-size:21px;font-weight:650;letter-spacing:-.5px}.sum{font:600 17px Consolas,monospace}table{width:100%;border-collapse:collapse;font:17px/1.45 Consolas,monospace;margin:14px 0 18px}td,th{padding:9px 5px;text-align:left;border-bottom:1px solid #e3e7e2}th{letter-spacing:.5px;color:#51665e}td:last-child,th:last-child{text-align:right}td:nth-child(2){font-weight:700}.card button{width:100%}.wrong{color:#912e11;background:#ffe4d5}.right{color:var(--g);background:#e7f6ec}.verdict{font-weight:700;letter-spacing:-.2px;text-align:center;padding:9px;border-radius:6px}.actions{justify-content:flex-start;flex-wrap:wrap}.primary,.card button:hover{color:white;background:var(--g)}.primary:hover{color:#fff;background:#004c35}
+#answer{margin:16px 0 0;padding:20px;background:#fff;border-left:4px solid var(--g);border-radius:4px}#answer h2{font-size:23px;margin-bottom:6px}#answer p{margin-bottom:13px}#status{overflow-wrap:anywhere;font-size:14px;color:var(--g)}.kit{border-top:1px solid var(--l);margin-top:24px;padding:23px 0;display:grid;grid-template-columns:1.5fr 1fr;gap:24px;align-items:center}.kit h2{font-size:30px;letter-spacing:-1px;line-height:1.1;margin-bottom:10px}.kit .btn{display:block}.note{font-size:13px;margin-top:8px;text-align:center}details{border-top:1px solid var(--l);padding:16px 0}summary{cursor:pointer;font-weight:650}details p{margin-top:12px}pre{overflow:auto;background:#e6ede7;padding:15px;border-radius:8px;font-size:14px}footer{border-top:1px solid var(--l);padding-block:20px 34px;font-size:14px;flex-wrap:wrap;color:var(--m)}.more{padding:17px 0;border-top:1px solid var(--l)}.more a{display:inline-block;margin-top:8px}
+html[lang=es] [lang=en],html[lang=en] [lang=es],[hidden]{display:none!important}
+@media(max-width:850px){.source{display:block}.tokens{margin-top:8px;justify-content:space-between;gap:6px;font-size:14px}.card{padding:14px}.grid{gap:10px}.kit{grid-template-columns:1fr;gap:14px}}
+@media(max-width:650px){header,main,footer{padding-inline:14px}header{height:60px}nav{gap:11px;font-size:14px}.hero{padding:20px 0 18px}.tokens{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;gap:5px}.tokens span{display:grid}.tokens i{display:none}.source{padding:12px}.source .stamp{font-size:11px}.metrics{font-size:12px;gap:4px 10px}.grid{gap:8px}.card{padding:10px 6px}.card h2,.sum{font-size:15px}.card .line{gap:2px}.card .line,.card td,.card th{text-align:center}.card th{font-size:10px;letter-spacing:0}.card td,.card th{padding:9px 1px}.card table{font-size:clamp(12px,3.55vw,16px)}.card td:last-child,.card th:last-child{display:none}.card button,.verdict{font-size:13px;padding:12px 2px}.hero p{font-size:15px}.kit h2{font-size:26px}.kit{margin-top:18px}.brand{font-size:18px}.mark{width:26px;height:26px}#answer{padding:14px}.actions{gap:8px}.actions button{padding-inline:10px}}
+</style>
+<!-- MIT License
+
+Copyright (c) 2026 StmtRecon Maintainers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+</head><body>
+<header><a class="brand" href="https://github.com/stmtrecon/stmtrecon-core"><span class="mark">S</span>StmtRecon</a><nav><a href="https://stmtrecon.github.io/stmtrecon-core/replay.html">Replay</a><button id="lang">ES</button></nav></header>
+<main>
+<section class="hero">
+<div class="tag"><span lang="en">The €75 test · 01 / 06</span><span lang="es">La prueba de los 75 € · 01 / 06</span></div>
+<h1 lang="en">Both exports balance.<br><em>Which one is wrong?</em></h1>
+<h1 lang="es">Los dos saldos cuadran.<br><em>¿Qué exportación falla?</em></h1>
+<p lang="en">Three payments of €25. Both exports contain every bank reference and every invoice. Only one keeps the original pairs.</p>
+<p lang="es">Tres cobros de 25 €. Ambas exportaciones incluyen todas las referencias bancarias y todas las facturas. Solo una conserva las parejas originales.</p>
+</section>
+<div class="source line"><div class="stamp"><span lang="en">Bank statement</span><span lang="es">Extracto bancario</span></div><div class="tokens"><span>BK71 <i>→</i> <b>INV-204</b></span><span>BK72 <i>→</i> <b>INV-918</b></span><span>BK73 <i>→</i> <b>INV-357</b></span></div></div>
+<div class="metrics" lang="en">✓ 3 rows　 ✓ €75 in　 ✓ €1,075 closing balance</div>
+<div class="metrics" lang="es">✓ 3 filas　 ✓ +75 €　 ✓ Saldo final 1.075 €</div>
+<div id="quiz" class="grid"></div>
+<div id="answer" hidden><h2 tabindex="-1" id="result"></h2><p id="reason"></p>
+<div class="actions"><button id="next"></button><button id="share"></button><span id="status" role="status"></span></div></div>
+<section class="kit">
+<div><h2 lang="en">Try your own importer</h2><h2 lang="es">Prueba tu propio importador</h2>
+<p lang="en">Two synthetic statements, one day. Import each into a separate test account, export the saved rows and check them locally. No bank data needed.</p>
+<p lang="es">Dos extractos ficticios del mismo día. Importa cada uno en una cuenta de prueba distinta, exporta las filas guardadas y compruébalas en local. Sin datos bancarios reales.</p></div>
+<div><a class="btn primary" download="StmtRecon-75.zip" href="data:application/zip;base64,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"><span lang="en">Download free test kit ↓</span><span lang="es">Descargar prueba gratuita ↓</span></a>
+<p class="note">MT940 · camt.053.001.08 · Python 3.9+ · MIT</p></div></section>
+<details><summary><span lang="en">How to run the test · no dependencies</span><span lang="es">Cómo ejecutar la prueba sin instalar dependencias</span></summary>
+<p lang="en">Extract the ZIP. In a sandbox, use source.sta or source.xml. Never import both into the same ledger. Normalize the resulting export as described in README.txt and save it as actual.csv.</p>
+<p lang="es">Descomprime el ZIP. En un entorno de pruebas, usa source.sta o source.xml. Evita importar ambos en el mismo libro. Adapta la exportación según README.txt y guárdala como actual.csv.</p>
+<pre>python check.py --self-test
+python check.py actual.csv</pre>
+<p lang="en">Exit 0 means the pairs match, 1 indicates an invalid file, 2 a difference and 3 missing evidence. The test only checks invoice text against bank references. It cannot verify settlement or certify an ERP.</p>
+<p lang="es">El código 0 indica coincidencia, 1 un archivo inválido, 2 una diferencia y 3 datos insuficientes. Solo se contrasta el texto de factura con la referencia bancaria. La prueba no verifica la liquidación ni certifica un ERP.</p>
+</details>
+<details><summary><span lang="en">Why totals miss the swap</span><span lang="es">Por qué los totales ocultan el intercambio</span></summary>
+<p lang="en">All six ways to assign three invoice IDs preserve the same total. Only one assignment is correct. The checker tests all six against six row orders. It accepts all six correct layouts and flags the other 30. These are constructed examples. They tell us nothing about real-world error rates.</p>
+<p lang="es">Las seis formas de repartir tres facturas mantienen el total. Solo una asignación es correcta. El verificador prueba cada reparto en seis órdenes distintos. Acepta los seis casos correctos y señala los otros 30. Son ejemplos diseñados para la prueba. No miden la frecuencia real de errores.</p>
+</details>
+<div class="more"><p lang="en">Comparing real MT940 and camt.053 source files before a migration? The separate workspace offers a free diagnostic and an optional paid report.</p><p lang="es">¿Comparas extractos MT940 y camt.053 reales antes de una migración? La aplicación web ofrece un diagnóstico gratuito y un informe de pago opcional.</p>
+<a href="https://stmtrecon.com/mt940-camt053-parallel-run/" rel="noreferrer"><span lang="en">Compare source statements →</span><span lang="es">Comparar extractos de origen →</span></a></div>
+</main><footer><span>StmtRecon · MIT · 2026</span><a href="https://github.com/stmtrecon/stmtrecon-core">GitHub ↗</a><a href="https://github.com/stmtrecon/stmtrecon-core/issues"><span lang="en">Feedback · synthetic examples only</span><span lang="es">Comentarios · solo ejemplos ficticios</span></a></footer>
+<script>'use strict';
+const el=id=>document.getElementById(id);
+const truth=['INV-204','INV-918','INV-357'];
+const orders=[[1,2,0],[2,0,1],[0,2,1],[1,0,2],[2,1,0],[0,1,2]];
+const targets=[[1,0,2],[2,1,0],[0,2,1],[1,2,0],[2,0,1],[1,0,2]];
+const invalidSide=[1,0,0,1,0,1];
+const base='https://stmtrecon.github.io/stmtrecon-core/swap.html';
+let es=/^es/i.test(navigator.language),n=0,picked=null;
+const tx=(en,sp)=>es?sp:en;
+function render(){
+ document.documentElement.lang=es?'es':'en';
+ el('lang').textContent=tx('ES','EN');
+ el('lang').setAttribute('aria-label',tx('Cambiar a español','Switch to English'));
+ document.querySelectorAll('.tag span').forEach(t=>t.textContent=t.textContent.split('·')[0]+'· 0'+(n+1)+' / 06');
+ el('answer').hidden=picked===null;
+ el('status').textContent='';
+ el('quiz').replaceChildren();
+ for(const side of [0,1]){
+  const broken=side===invalidSide[n], letter=side?'B':'A';
+  const panel=document.createElement('section');
+  panel.className='card';
+  const rows=orders[(n+side+2)%6].map(i=>{
+   const actual=broken?targets[n][i]:i;
+   const bad=picked!==null&&i!==actual;
+   return '<tr class="'+(bad?'wrong':'')+'"><td>BK7'+(i+1)+'</td><td>'+truth[actual]+'</td><td>'+tx('+€25','+25 €')+'</td></tr>';
+  }).join('');
+  panel.innerHTML='<div class="line"><h2>'+tx('Export ','Opción ')+letter+'</h2><span class="sum">'+tx('€75','75 €')+'</span></div><table><thead><tr><th>'+tx('Bank ID','Banco')+'</th><th>'+tx('Invoice','Factura')+'</th><th>'+tx('Credit','Abono')+'</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  if(picked===null){
+   const b=document.createElement('button');b.textContent=tx(letter+' is wrong','Falla la '+letter);
+   b.onclick=()=>{picked=side;render();el('result').focus({preventScroll:true})};
+   panel.append(b);
+  }else{
+   const v=document.createElement('div');v.className='verdict '+(broken?'wrong':'right');
+   v.textContent=broken?tx('Wrong pairs','Parejas erróneas'):tx('All pairs match','Todo cuadra');panel.append(v);
+  }
+  el('quiz').append(panel);
+ }
+ if(picked!==null){
+  const i=targets[n].findIndex((a,b)=>a!==b),bad=invalidSide[n]?'B':'A';
+  el('result').textContent=(picked===invalidSide[n]?tx('Correct. ','¡Bien! '):tx('Look again. ','Fíjate de nuevo. '))+tx('Export '+bad+' changed the pairs.','La opción '+bad+' cambió las parejas.');
+  el('reason').textContent=tx('Check BK7','Mira BK7')+(i+1)+tx('. The bank sent ','. El banco envió ')+truth[i]+tx(' and the export shows ',' y la exportación muestra ')+truth[targets[n][i]]+tx('. Check each pair together, even if the rows move.','. Comprueba cada pareja aunque las filas cambien de orden.');
+  el('next').textContent=n===5?tx('Start over','Volver al inicio'):tx('Next case →','Siguiente caso →');
+  el('share').textContent=tx('Copy challenge link','Copiar enlace al reto');
+ }
+}
+function init(){
+ const m=location.hash.match(/^#([1-6])-(en|es)$/);
+ if(m){n=Number(m[1])-1;es=m[2]==='es'}else n=0;
+ picked=null;render();
+}
+function update(){history.replaceState(null,'','#'+(n+1)+'-'+tx('en','es'));render()}
+el('lang').onclick=()=>{es=!es;update()};
+el('next').onclick=()=>{n=(n+1)%6;picked=null;update();document.querySelector('.source').scrollIntoView({block:'center'});el('quiz').querySelector('button').focus({preventScroll:true})};
+el('share').onclick=async()=>{
+ const url=base+'#'+(n+1)+'-'+tx('en','es');
+ try {await navigator.clipboard.writeText(url);el('status').textContent=tx('Copied','Copiado')}
+ catch {el('status').textContent=url}
+};
+window.addEventListener('hashchange',init);
+init();
+</script></body></html>
