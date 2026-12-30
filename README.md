@@ -4,6 +4,8 @@
 
 **[Try the interactive pain.001 demo](https://stmtrecon.github.io/stmtrecon-core/)** · [Sample files](https://github.com/stmtrecon/stmtrecon-core/tree/main/examples) · [Report a discrepancy](https://github.com/stmtrecon/stmtrecon-core/issues/new?template=reconciliation.md)
 
+**[Try Replay](https://stmtrecon.github.io/stmtrecon-core/replay.html)** · Two payments still total €50 after an import, but one reference disappears. Swap the rows or [download the 26 synthetic test cases](https://github.com/stmtrecon/stmtrecon-core/releases/tag/replay-lab-1).
+
 ## Quickstart
 
 Start with a synthetic statement in any directory. No bank file or account is required.
@@ -145,17 +147,19 @@ direct `CdtTrfTxInf` elements per `PmtInf` and their total for `GrpHdr`. It chec
 counts. The property is absent when no counts are declared. Invalid counts (anything other than
 1–15 digits after trimming) raise a parse error and the CLI returns 1.
 
-## MIT package and Air-Gapped Workspace
+## Open source and the browser workspace
 
-| Capability | @stmtrecon/parser | StmtRecon Air-Gapped Workspace |
-| --- | --- | --- |
-| License | MIT, free CLI and SDK | $39 individual (1 seat) or $149 team (5 seats), one-time |
-| Runtime | Local Node.js, scriptable ESM and JSON | 100% browser-based, air-gapped processing after offline activation. Finance users can work without Node.js or cloud uploads. |
-| Multiple statements | Call `inspect` once per file in your own loop | Batch import and merge in one workspace |
-| Audit-ready export | JSON report for your own pipeline | Multi-sheet `.xlsx` workbook with `1_Executive_Summary`, `2_Transactions`, `3_Reconciliation_Audit` and `4_Raw_Metadata` |
-| Reconciliation exceptions | Signed variance, mismatched controls and CLI exit 2 | Review expected and observed controls in the reconciliation audit sheet. [Workbook layout](https://stmtrecon.com/bai2-to-excel/) |
+The parser, CLI and [Replay test kit](https://github.com/stmtrecon/stmtrecon-core/releases/tag/replay-lab-1) are free under MIT. You can loop over any number of files in your own code. No subscription or activation is required.
 
-[Open the workspace](https://stmtrecon.com) · [License and pricing](https://stmtrecon.com/pricing/)
+The [browser workspace](https://stmtrecon.com/) is a separate product for teams that want Excel workbooks and reports without writing code.
+
+| Task | What's included |
+| --- | --- |
+| [Export one statement](https://stmtrecon.com/) | Free full Excel workbook without an account. [See the workbook layout](https://stmtrecon.com/bai2-to-excel/). |
+| [Consolidate up to 50 files](https://stmtrecon.com/pricing/) | Paid Batch Consolidation brings statements together with source attribution and exceptions. |
+| [Compare MT940 and camt.053](https://stmtrecon.com/mt940-camt053-parallel-run/) | Free diagnostic for the same account, statement date and currency. The full Parallel-Run Cutover Diff report is paid. |
+
+[Current workspace pricing and license terms](https://stmtrecon.com/pricing/)
 
 **Format guides** · [BAI2 continuation records](https://stmtrecon.com/guides/bai2-88-continuation-records-parsing/) · [MT940 structured tag 86](https://stmtrecon.com/guides/mt940-tag-86-structured-subfields/) · [camt.053 batch bookings](https://stmtrecon.com/guides/camt053-batch-booking-txdtls-guide/) · [NACHA entry hashes](https://stmtrecon.com/guides/nacha-entry-hash-calculation-explained/) · [BACS Standard 18 layout](https://stmtrecon.com/guides/uk-bacs-standard-18-record-layout/)
 
